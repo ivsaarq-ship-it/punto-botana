@@ -372,12 +372,14 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
 (function (g) {
   const PB = (g.PB = g.PB || {});
   PB.config = {
-    version: '0.17.1',
+    version: '0.18.0',
     nombreApp: 'Punto Botana',
     subtitulo: 'by Kalli Terraza',
     supabaseUrl: 'https://cjmssooisrejdshskoec.supabase.co',
     // La clave anon es pública por diseño (la protege RLS). Si está vacía, la app la pide una vez.
     supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNqbXNzb29pc3JlamRzaHNrb2VjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyMjUyMTksImV4cCI6MjExMDgwMTIxOX0.JwUft4HcOqxx0dsQWEv4WUaH1Nq4gdyoZQi0tvVDZyE',
+    // Llave pública para el aviso de «pedido listo» con la app cerrada (la privada solo vive en Supabase).
+    vapidPublica: 'BHNAWsd4Dsi7OFN9t_IeT9LeCh8CQCx-Kt78gtYPt9CLlfSzvHDLWEf8W6bKWrYt5pTiEXJmDFhrNI3O1o1RUP8',
     tablasMovimiento: ['compras', 'gastos', 'pedidos', 'pedido_items', 'pedido_estados', 'cobros', 'cortes'],
     plataformas: ['Uber Eats', 'Rappi', 'DiDi Food'],
     roles: { dueno: 'Dueño', encargado: 'Encargado', empleado: 'Mesero' },
@@ -849,6 +851,40 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
   if (typeof module !== 'undefined') module.exports = PB.esquemas.pedido;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// ── core.avisos (core/avisos.js)
+// id: core.avisos · tipo: proceso_base · módulo: core · dependencias: config.negocio, core.datos
+// Aviso de «pedido listo» con la app cerrada: registra este celular para recibir notificaciones push.
+(function (g) {
+  const PB = (g.PB = g.PB || {});
+  const b64 = (s) => { const t = (s + '='.repeat((4 - (s.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); };
+  const disponible = () => !!(g.navigator && navigator.serviceWorker && g.PushManager && g.Notification && PB.config.vapidPublica);
+  PB.avisos = {
+    disponible,
+    // Si ya dio permiso, registra (o renueva) este celular para el usuario actual. No pregunta nada.
+    async activar() {
+      try {
+        if (!disponible() || Notification.permission !== 'granted') return false;
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (!reg) return false;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(PB.config.vapidPublica) });
+        const j = sub.toJSON();
+        await PB.datos.rpc('guardar_suscripcion', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+        return true;
+      } catch (e) { return false; }
+    },
+    // Al salir: este celular deja de recibir avisos de este usuario.
+    async quitar() {
+      try {
+        if (!disponible()) return;
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = reg && (await reg.pushManager.getSubscription());
+        if (sub) await PB.datos.rpc('quitar_suscripcion', { p_endpoint: sub.endpoint });
+      } catch (e) { /* nada */ }
+    },
+  };
+})(window);
+
 // ── comandero.pantalla (modules/comandero/pantalla/comandero.js)
 // id: comandero.pantalla · tipo: pantalla · módulo: comandero · dependencias: core.datos, ui.comunes, pedidos.reglas, pedidos.esquema
 // Menú con fotos para el mesero: elige mesa, toca productos, revisa la orden (con extras) y la manda a cocina.
@@ -988,7 +1024,7 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
         if (errores.length) { aviso(errores.join('. '), 'mal'); if (st.tipo !== 'llevar') cerrarHoja(); return; }
         st.enviando = true;
         // Pide permiso de notificaciones (para el aviso de «pedido listo»).
-        try { if (g.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* nada */ }
+        try { if (g.Notification && Notification.permission === 'default') Promise.resolve(Notification.requestPermission()).then(() => PB.avisos && PB.avisos.activar()).catch(() => {}); } catch (e) { /* nada */ }
         try {
           // Un pedido por persona (cuentas separadas); si no hay nombres, uno solo.
           const folios = [];
@@ -2741,7 +2777,7 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
           return d;
         })() : null,
         esAdmin() ? h('button', { class: 'btn sec', style: 'margin-top:20px', type: 'button', onclick: () => { ponerVista(true); inicio(); scrollTo(0, 0); } }, icono('equipo'), 'Ver como mesero') : null,
-        h('button', { class: 'btn sec', style: 'margin-top:10px', type: 'button', onclick: async () => { await PB.datos.salir(); clearInterval(vigia); PB.estado.perfil = null; ponerVista(false); location.hash = ''; ruta(); } }, icono('salir'), esAdminReal() ? 'Salir' : 'Cambiar de mesero'),
+        h('button', { class: 'btn sec', style: 'margin-top:10px', type: 'button', onclick: async () => { await PB.avisos.quitar(); await PB.datos.salir(); clearInterval(vigia); PB.estado.perfil = null; ponerVista(false); location.hash = ''; ruta(); } }, icono('salir'), esAdminReal() ? 'Salir' : 'Cambiar de mesero'),
         h('p', { class: 'nota', style: 'text-align:center' }, 'Versión ' + PB.config.version))].filter(Boolean));
     if (admin) tarjetaHoy(hoyCaja); else tarjetaMesero(meseroCaja);
     // Cuántos pedidos hay en cocina (para todos).
@@ -2784,7 +2820,7 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
 
   async function ruta() {
     if (!(await PB.datos.usuario())) return pantallaEntrar();
-    if (!PB.estado.perfil) { PB.estado.perfil = await PB.datos.perfil(); if (PB.estado.perfil) vigilarListos(); }
+    if (!PB.estado.perfil) { PB.estado.perfil = await PB.datos.perfil(); if (PB.estado.perfil) { vigilarListos(); PB.avisos.activar(); } }
     if (!PB.estado.perfil) {
       // Sesión sin permiso: celular de mesero sin activar, o cuenta sin permiso.
       if (await PB.datos.esSinCorreo()) {

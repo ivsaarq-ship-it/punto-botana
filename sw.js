@@ -1,1 +1,3 @@
 self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',()=>{});
+self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(x){}e.waitUntil(self.registration.showNotification(d.titulo||'Pedido listo',{body:d.cuerpo||'',tag:d.tag||'listo',renotify:true,requireInteraction:true,vibrate:[300,150,300,150,300],icon:'icono-192.png',badge:'icono-192.png'}))});
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>l.length?l[0].focus():clients.openWindow('./')))});
