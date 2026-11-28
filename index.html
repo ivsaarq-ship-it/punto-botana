@@ -372,12 +372,12 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
 (function (g) {
   const PB = (g.PB = g.PB || {});
   PB.config = {
-    version: '0.17.0',
+    version: '0.17.1',
     nombreApp: 'Punto Botana',
     subtitulo: 'by Kalli Terraza',
     supabaseUrl: 'https://cjmssooisrejdshskoec.supabase.co',
     // La clave anon es pública por diseño (la protege RLS). Si está vacía, la app la pide una vez.
-    supabaseAnonKey: '',
+    supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNqbXNzb29pc3JlamRzaHNrb2VjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyMjUyMTksImV4cCI6MjExMDgwMTIxOX0.JwUft4HcOqxx0dsQWEv4WUaH1Nq4gdyoZQi0tvVDZyE',
     tablasMovimiento: ['compras', 'gastos', 'pedidos', 'pedido_items', 'pedido_estados', 'cobros', 'cortes'],
     plataformas: ['Uber Eats', 'Rappi', 'DiDi Food'],
     roles: { dueno: 'Dueño', encargado: 'Encargado', empleado: 'Mesero' },
