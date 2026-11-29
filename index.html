@@ -379,7 +379,7 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
 (function (g) {
   const PB = (g.PB = g.PB || {});
   PB.config = {
-    version: '0.20.0',
+    version: '0.21.0',
     nombreApp: 'Punto Botana',
     subtitulo: 'by Kalli Terraza',
     supabaseUrl: 'https://cjmssooisrejdshskoec.supabase.co',
@@ -1928,6 +1928,27 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// ── cuentas.mercadopago (modules/cuentas/pantalla/mercadopago.js)
+// id: cuentas.mercadopago · tipo: pantalla · módulo: cuentas · dependencias: core.datos, ui.comunes, cuentas.tarjeta
+// Pantalla de Administrar: conectar Mercado Pago (Access Token) y poner la comisión. Solo dueño/encargado.
+(function (g) {
+  const PB = (g.PB = g.PB || {});
+  PB.pantallas = PB.pantallas || {};
+  PB.pantallas.mercadopago = {
+    ruta: 'mercadopago', titulo: 'Mercado Pago', desc: 'Cobro con tarjeta y comisión', soloAdmin: true,
+    async mostrar(cont) {
+      const { h, encabezado } = PB.ui;
+      async function pintar() {
+        const cfg = await PB.cobroTarjeta.config();
+        const bloque = PB.cobroTarjeta.ajustes(cfg, pintar);
+        bloque.open = true;
+        cont.replaceChildren(encabezado('Mercado Pago', 'Token y comisión para cobrar con tarjeta', true), h('main', {}, bloque));
+      }
+      await pintar();
+    },
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 // ── cuentas.pantalla (modules/cuentas/pantalla/cuentas.js)
 // id: cuentas.pantalla · tipo: pantalla · módulo: cuentas · dependencias: core.datos, ui.comunes, cuentas.reglas
 // Cuenta de la mesa: total de la mesa, cuánto de cada quien (cuentas separadas), propina 10/15/20/otro y cobro.
@@ -1953,7 +1974,7 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
 
       function pintar() {
         const lista = Object.keys(mesas).sort((a, b) => Number(a) - Number(b));
-        if (!lista.length) return cuerpo.replaceChildren(...[h('p', { class: 'vacio' }, 'No hay mesas con cuenta abierta.'), esAdmin ? PB.cobroTarjeta.ajustes(cfgMP, async () => { cfgMP = await PB.cobroTarjeta.config(); pintar(); }) : null].filter(Boolean));
+        if (!lista.length) return cuerpo.replaceChildren(...[h('p', { class: 'vacio' }, 'No hay mesas con cuenta abierta.'), esAdmin ? h('a', { class: 'btn sec', href: '#/mercadopago' }, cfgMP.conectado ? 'Ajustes de Mercado Pago' : 'Conectar Mercado Pago') : null].filter(Boolean));
         if (!st.mesa || !mesas[st.mesa]) st.mesa = lista[0];
         const peds = mesas[st.mesa], personas = R.porPersona(peds), nombres = Object.keys(personas);
         if (st.quien && !personas[st.quien]) st.quien = null;
@@ -1988,7 +2009,7 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
           PB.cobroTarjeta.botones({ mesa: st.mesa, cliente: st.quien && st.quien !== R.SIN ? st.quien : '', pedidos: cobrar.map((p) => p.id), cfg: cfgMP,
             propina: () => R.propina(sub, st.pct, st.otro === '' ? null : st.otro), base: () => sub + R.propina(sub, st.pct, st.otro === '' ? null : st.otro),
             listo: async () => { st.quien = null; st.pct = null; st.otro = ''; await cargar(); pintar(); } }),
-          esAdmin ? PB.cobroTarjeta.ajustes(cfgMP, async () => { cfgMP = await PB.cobroTarjeta.config(); pintar(); }) : null].filter(Boolean)); // sin nulos (si no, sale «null» escrito)
+          esAdmin ? h('a', { class: 'btn sec', href: '#/mercadopago' }, cfgMP.conectado ? 'Ajustes de Mercado Pago' : 'Conectar Mercado Pago') : null].filter(Boolean)); // sin nulos (si no, sale «null» escrito)
         pintarTotales();
         async function cobrar_() {
           const p2 = R.propina(sub, st.pct, st.otro === '' ? null : st.otro);
@@ -2771,9 +2792,9 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
   const vistaGuardada = () => { try { return localStorage.getItem('pb_vista_mesero') === '1'; } catch (e) { return false; } };
   PB.estado = { perfil: null, vistaMesero: vistaGuardada() };
   const ponerVista = (v) => { PB.estado.vistaMesero = v; try { localStorage.setItem('pb_vista_mesero', v ? '1' : '0'); } catch (e) { /* nada */ } };
-  const ORDEN = ['cocina', 'ventas', 'menu', 'compras', 'gastos', 'costos', 'insumos', 'proveedores', 'equipo', 'corte'];
-  const IC = { cocina: 'cocina', ventas: 'ventas', menu: 'menu', compras: 'compras', gastos: 'gastos', costos: 'costos', insumos: 'insumos', proveedores: 'proveedores', equipo: 'equipo', corte: 'gastos' };
-  const CORTO = { menu: 'Menú', costos: 'Costos', corte: 'Cortes' };
+  const ORDEN = ['cocina', 'ventas', 'menu', 'compras', 'gastos', 'costos', 'insumos', 'proveedores', 'equipo', 'corte', 'mercadopago'];
+  const IC = { cocina: 'cocina', ventas: 'ventas', menu: 'menu', compras: 'compras', gastos: 'gastos', costos: 'costos', insumos: 'insumos', proveedores: 'proveedores', equipo: 'equipo', corte: 'gastos', mercadopago: 'gastos' };
+  const CORTO = { menu: 'Menú', costos: 'Costos', corte: 'Cortes', mercadopago: 'Mercado Pago' };
   const TONO = ['ic-n', 'ic-v', 'ic-a'];
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
