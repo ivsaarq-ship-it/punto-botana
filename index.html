@@ -375,7 +375,7 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
 (function (g) {
   const PB = (g.PB = g.PB || {});
   PB.config = {
-    version: '0.19.0',
+    version: '0.19.1',
     nombreApp: 'Punto Botana',
     subtitulo: 'by Kalli Terraza',
     supabaseUrl: 'https://cjmssooisrejdshskoec.supabase.co',
@@ -759,11 +759,9 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
       const e = estados.filter((x) => x.pedido_id === pedidoId && x.estado === 'listo').sort((a, b) => (a.creado_en < b.creado_en ? 1 : -1));
       return e.length ? e[0].creado_por : null;
     },
-    // «Listo»: a quien lo tomó y a los dueños/encargados (menos a quien lo marcó, que ya lo sabe).
+    // «Listo»: solo a quien tomó el pedido (mesero, dueño o encargado). Sergio: «que le llegue a cada quien la notificación del pedido que levantó».
     recibeListo(p, estados, perfil) {
-      if (!perfil) return false;
-      if (p.creado_por === perfil.id) return true;
-      return this.esAdmin(perfil) && this.quienMarcoListo(p.id, estados) !== perfil.id;
+      return !!perfil && p.creado_por === perfil.id;
     },
     listosPara(pedidos, estados, perfil) {
       return pedidos.filter((p) => this.estadoActual(p.id, estados) === 'listo' && this.recibeListo(p, estados, perfil));
@@ -2829,7 +2827,7 @@ main>p.nota,main>div>p.nota,.vacio{background:var(--card);border-radius:12px;pad
   }
 
   // Avisos en la parte de arriba (con la app abierta). Quién recibe qué: PB.reglasPedidos (recibeListo / recibeNuevo).
-  //  - «Listo»: quien tomó el pedido y los dueños/encargados. Pita 4 veces y vibra.
+  //  - «Listo»: solo a quien tomó el pedido. Pita 4 veces y vibra.
   //  - «Pedido nuevo»: dueños/encargados y Cocina (menos quien lo tomó).
   let vigia = null;
   function avisarNuevo(p) {
